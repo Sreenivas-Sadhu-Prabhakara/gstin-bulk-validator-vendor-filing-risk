@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'; connect-src 'self'">
+<meta name="robots" content="noindex, nofollow">
+<title>GSTIN Bulk Validator + Vendor Filing-Risk Check · Open MSME</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="assets/theme-init.js"></script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/accent.css">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <span class="brand"><span class="dot"></span> GSTIN Filing-Risk Check <span class="tag">Open MSME</span></span>
+    <span class="sp"></span>
+    <span class="tag" id="data-file" title="Where your vendor master is stored"></span>
+    <button class="themer" type="button" data-themer>Theme</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <p class="eyebrow">Tax · India · GST</p>
+    <h1>GSTIN bulk validator and vendor filing-risk check</h1>
+    <p class="lede">Paste your vendors' GSTINs. Each one is checked for its shape, state code and check character. Any status and filing dates you have recorded from the GST portal are then used to rank the vendors by how much risk they put on your input tax credit.</p>
+    <div class="who">
+      <span class="pill">Procurement, accounts, CAs vetting a vendor master</span>
+      <span class="pill reg">CGST Act s. 16(2)(aa), 16(2)(c), 29, 50(3) · Rules 21A, 36(4), 37A, 46</span>
+      <span class="pill">Runs on your machine</span>
+    </div>
+  </section>
+
+  <nav class="tabs seg" aria-label="Sections">
+    <button type="button" data-tab="check" aria-pressed="true">Check a list</button>
+    <button type="button" data-tab="vendors" aria-pressed="false">Vendor status</button>
+    <button type="button" data-tab="settings" aria-pressed="false">Due dates &amp; rates</button>
+    <button type="button" data-tab="howto" aria-pressed="false">Getting the data</button>
+  </nav>
+
+  <p class="flash" id="flash" role="status" aria-live="polite" hidden></p>
+
+  <!-- ───────── check ───────── -->
+  <section class="card panel" id="panel-check">
+    <h2>Check a list of GSTINs</h2>
+    <div class="checkgrid">
+      <div class="field">
+        <label for="list">GSTINs <span class="hint">one a line, or pasted from a spreadsheet column. Leave empty to check every vendor on record.</span></label>
+        <textarea id="list" rows="8" spellcheck="false" autocomplete="off" placeholder="27AAPFU0939F1ZV&#10;29ABCDE1234F1ZW&#10;…"></textarea>
+      </div>
+      <div>
+        <div class="field">
+          <label for="asof">As of <span class="hint">the day the returns are judged against</span></label>
+          <input type="date" id="asof">
+        </div>
+        <p class="expected" id="expected"></p>
+        <div class="btnrow">
+          <button class="btn primary" type="button" id="run">Check</button>
+          <button class="btn ghost" type="button" id="report-csv" disabled>Download CSV</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="results" hidden>
+      <div class="counts" id="counts"></div>
+      <p class="hint" id="dups" hidden></p>
+      <div class="tablewrap">
+        <table class="breakdown board" id="rank-table">
+          <thead>
+            <tr>
+              <th class="num">#</th><th>Risk</th><th>GSTIN</th><th>Vendor</th><th>Status</th>
+              <th>GSTR-1</th><th>GSTR-3B</th><th class="num">ITC at stake</th><th class="num">Score</th><th></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="note">The checksum test tells you a GSTIN <em>can</em> exist. It does not tell you the registration is real or active. Only the GST portal knows that, and this tool never contacts it. Status and filing dates are whatever you recorded under <strong>Vendor status</strong>, as of the day you recorded them. Scores are this tool's own weighting, there to put the vendors to look at first at the top of the list. They are not a legal test.</p>
+    </div>
+  </section>
+
+  <!-- ───────── vendors ───────── -->
+  <section class="card panel" id="panel-vendors" hidden>
+    <h2>Vendor status, as read off the GST portal</h2>
+    <p class="hint">Import a sheet with a <code>GSTIN</code> column and any of: name, status, status date, last GSTR-1, last GSTR-3B, frequency, ITC at stake, checked on, note. Headings are matched loosely. A row that cannot be read is skipped and listed, and the rest of the sheet still goes in.</p>
+    <div class="importline">
+      <div class="field">
+        <label for="csv-file">Status sheet (CSV)</label>
+        <input type="file" id="csv-file" accept=".csv,text/csv">
+      </div>
+      <div class="field">
+        <label for="csv-mode">Mode</label>
+        <select id="csv-mode">
+          <option value="merge">Merge: add new, update matching GSTINs</option>
+          <option value="replace">Replace every vendor record</option>
+        </select>
+      </div>
+      <div class="btnrow">
+        <button class="btn primary" type="button" id="import">Import</button>
+        <a class="btn ghost" href="api/status.csv" download>Export CSV</a>
+      </div>
+    </div>
+    <ul class="warnings" id="warnings" hidden></ul>
+
+    <h3 class="sub" id="form-title">Add or edit one vendor</h3>
+    <form id="vendor-form" class="vform" autocomplete="off">
+      <div class="row3">
+        <div class="field"><label for="v-gstin">GSTIN</label><input type="text" id="v-gstin" required spellcheck="false"></div>
+        <div class="field"><label for="v-name">Name</label><input type="text" id="v-name"></div>
+        <div class="field"><label for="v-status">Status <span class="hint">as the portal shows it</span></label>
+          <select id="v-status">
+            <option value="">Not recorded</option>
+            <option value="active">Active</option>
+            <option value="cancelled">Cancelled</option>
+            <option value="suspended">Suspended</option>
+            <option value="inactive">Inactive</option>
+            <option value="provisional">Provisional</option>
+          </select></div>
+      </div>
+      <div class="row3">
+        <div class="field"><label for="v-statusdate">Effective date <span class="hint">of cancellation or suspension</span></label><input type="date" id="v-statusdate"></div>
+        <div class="field"><label for="v-r1">Last GSTR-1 period <span class="hint">e.g. 10-2026, or "never"</span></label><input type="text" id="v-r1" placeholder="MM-YYYY"></div>
+        <div class="field"><label for="v-r3">Last GSTR-3B period</label><input type="text" id="v-r3" placeholder="MM-YYYY"></div>
+      </div>
+      <div class="row3">
+        <div class="field"><label for="v-freq">Files</label>
+          <select id="v-freq"><option value="monthly">Monthly</option><option value="quarterly">Quarterly (QRMP)</option></select></div>
+        <div class="field"><label for="v-itc">ITC at stake <span class="hint">₹, on its unreconciled invoices</span></label><input type="text" id="v-itc" inputmode="decimal" placeholder="0.00"></div>
+        <div class="field"><label for="v-checked">Checked on the portal</label><input type="date" id="v-checked"></div>
+      </div>
+      <div class="field"><label for="v-note">Note</label><input type="text" id="v-note"></div>
+      <div class="btnrow">
+        <button class="btn primary" type="submit">Save vendor</button>
+        <button class="btn ghost" type="reset" id="v-reset">Clear</button>
+      </div>
+    </form>
+
+    <h3 class="sub">On record <span class="hint" id="vendor-count"></span></h3>
+    <div class="tablewrap">
+      <table class="breakdown board" id="vendor-table">
+        <thead><tr><th>GSTIN</th><th>Name</th><th>Status</th><th>GSTR-1</th><th>GSTR-3B</th><th>Files</th><th class="num">ITC</th><th>Checked</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ───────── settings ───────── -->
+  <section class="card panel" id="panel-settings" hidden>
+    <h2>Due dates and rates</h2>
+    <p class="note">These figures are set by notification and change: due dates get extended, and the quarterly GSTR-3B date differs between groups of states. The defaults are the regular due days as commonly stated. <strong>Check current rules</strong> and set your own. A return counts as overdue from the day after its due date.</p>
+    <form id="settings-form">
+      <div class="row2">
+        <div class="field"><label for="s-r1m">GSTR-1 due day, monthly filer <span class="hint">of the following month</span></label><input type="number" id="s-r1m" min="1" max="31" required></div>
+        <div class="field"><label for="s-r1q">GSTR-1 due day, quarterly filer <span class="hint">of the month after the quarter</span></label><input type="number" id="s-r1q" min="1" max="31" required></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="s-r3m">GSTR-3B due day, monthly filer</label><input type="number" id="s-r3m" min="1" max="31" required></div>
+        <div class="field"><label for="s-r3q">GSTR-3B due day, quarterly filer <span class="hint">22 or 24 depending on the state</span></label><input type="number" id="s-r3q" min="1" max="31" required></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="s-int">Interest on ITC reversed after use <span class="hint">% a year, s. 50(3), check current rules</span></label><input type="text" id="s-int" inputmode="decimal" required></div>
+        <div class="field"><label for="s-stale">Recheck status after <span class="hint">days; 0 turns it off</span></label><input type="number" id="s-stale" min="0" max="3650" required></div>
+      </div>
+      <div class="btnrow">
+        <button class="btn primary" type="submit">Save</button>
+        <button class="btn ghost" type="button" id="s-defaults">Restore defaults</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ───────── how to ───────── -->
+  <section class="card panel prose" id="panel-howto" hidden>
+    <h2>Getting status and filing dates from the portal</h2>
+    <ol class="steps">
+      <li>On the GST portal, use <strong>Search Taxpayer → Search by GSTIN/UIN</strong>. The result shows the registration's status and, for a cancelled one, the effective date of cancellation.</li>
+      <li>On the same result, <strong>Show filing table</strong> lists the returns filed by period. Note the latest period filed for GSTR-1 (or IFF/GSTR-1 for a quarterly filer) and for GSTR-3B.</li>
+      <li>Put one row per vendor in a sheet with headings such as <code>GSTIN, Name, Status, Date of cancellation, Last GSTR-1, Last GSTR-3B, Frequency, ITC at stake, Checked on</code>, save it as CSV, and import it under <strong>Vendor status</strong>. Or type a vendor in by hand.</li>
+      <li>Paste the list you want to vet under <strong>Check a list</strong>. GSTINs with no record still get the offline checksum test, and come back as <em>unverified</em> so you know which to look up next.</li>
+    </ol>
+    <p>Periods can be written <code>10-2026</code>, <code>2026-10</code>, <code>Oct-2026</code> or <code>October 2026</code>. Write <code>never</code> for a return that has never been filed. That is not the same as leaving it blank, which means you have not recorded it.</p>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Open MSME · free tools for small businesses · MIT licensed</span>
+    <span>No network access. No accounts. Your vendor master stays on this machine.</span>
+  </div>
+</footer>
+
+<script src="assets/ui.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+.tmp/
+/gstin-bulk-validator-vendor-filing-risk
+/gstin-bulk-validator-vendor-filing-risk.exe
+
+# the vendor master and its exports: a business's supplier data, never commit them
+*-data.json
+*-data.json.tmp-*
+vendor-status.csv
+vendor-itc-risk-*.csv
+
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/

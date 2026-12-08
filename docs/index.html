@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'">
+<title>GSTIN Bulk Validator + Vendor Filing-Risk Check · Open MSME</title>
+<meta name="description" content="A free, offline, single-binary tool that checks a pasted list of GSTINs (shape, state code, check character) and ranks vendors by input-tax-credit risk from their registration status and GSTR-1 / GSTR-3B filing record.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="assets/theme-init.js"></script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/accent.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <span class="brand"><span class="dot"></span> GSTIN Filing-Risk Check <span class="tag">Open MSME</span></span>
+    <span class="sp"></span>
+    <a class="home" href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a>
+    <button class="themer" type="button" data-themer>Theme</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <p class="eyebrow">Tax · India · GST</p>
+    <h1>GSTIN bulk validator and vendor filing-risk check</h1>
+    <p class="lede">Suppose you claim input tax credit on a vendor's invoices, and that vendor is cancelled or never files its returns. The credit is usually reversed later, with interest. This tool checks every GSTIN in your vendor list, then ranks the vendors by how much risk their invoices put on your credit. The worst come first.</p>
+    <div class="who">
+      <span class="pill">Procurement and accounts teams, CAs vetting vendor masters</span>
+      <span class="pill reg">CGST Act s. 16(2)(aa), 16(2)(c), 29, 50(3) · CGST Rules 21A, 36(4), 37A, 46</span>
+      <span class="pill">One binary, runs on your own machine</span>
+    </div>
+  </section>
+
+  <div class="prose">
+
+    <h2>What it does</h2>
+    <div class="featgrid">
+      <div class="feat"><h3>Validates every GSTIN offline</h3><p>It checks the length, the two-digit state code, the PAN layout and the check character. A wrong check character comes back with the one the first fourteen characters imply, so a typo is easy to find.</p></div>
+      <div class="feat"><h3>Works out what is overdue</h3><p>For the day you pick, it finds the latest GSTR-1 and GSTR-3B periods now past their due date, monthly or quarterly (QRMP). It then counts how many returns each vendor is behind.</p></div>
+      <div class="feat"><h3>Ranks by ITC risk</h3><p>Invalid and cancelled come first, then suspended, then inactive, then active vendors scored on their filing lag. Each row says why, cites the provision behind each reason, and suggests what to do.</p></div>
+      <div class="feat"><h3>Keeps the vendor master</h3><p>You can import status and filing dates as a CSV, edit them by hand and export them again. Everything lives in one local JSON file, and stale checks are flagged.</p></div>
+    </div>
+
+    <p>You paste a list the way it comes: one GSTIN a line, a column copied from a spreadsheet with names beside it, or GSTINs typed in groups with spaces or hyphens. Header rows are skipped. A GSTIN pasted twice is checked once and named as a duplicate. Leave the box empty to check every vendor on record.</p>
+
+    <h2>What it does not do: contact the GST portal</h2>
+    <p>The tool makes <strong>no network connection of any kind</strong>. Registration status and filing dates come from you. You read them off the portal's <em>Search Taxpayer</em> result and its filing table, or import them from a sheet. A GSTIN with nothing recorded still gets the offline check. It comes back <em>unverified</em>, so you know which ones to look up next. A check character that adds up proves only that a GSTIN is well formed. It does not prove that the registration exists.</p>
+
+    <h2>Worked example</h2>
+    <p>As of 8 December 2026, with the default due days, the latest overdue periods are October 2026 for monthly GSTR-1 and GSTR-3B, and the September 2026 quarter for quarterly filers. Seven vendors are pasted (the PANs are made up):</p>
+<pre><code>#  Band        GSTIN            Status     GSTR-1        GSTR-3B       ITC at stake   Score
+1  Critical    29ABCDE1234F1ZX  —          —             —                             100  check char should be W
+2  Critical    29ABCDE1234F1ZW  Cancelled  Aug 2026      Aug 2026      ₹2,40,000.00     95
+3  Critical    33AAACT2727Q1Z3  Suspended  not recorded  not recorded  ₹12,000.00       85
+4  High        27ABCDE1234F1Z0  Active     Oct 2026 ✓    Jul 2026 (3)  ₹1,10,500.50     70
+5  Unverified  24AABCM1234Q1ZG  not checked                                             50
+6  Low         27AAPFU0939F1ZV  Active     Oct 2026 ✓    Oct 2026 ✓    ₹80,000.00        5  checked 68 days ago
+7  Low         07ABCDE1234F2Z1  Active     Sep 2026 ✓    Sep 2026 ✓    ₹35,000.00        0  QRMP filer</code></pre>
+    <p>Row 4 is the case the tool is built to catch. The vendor files GSTR-1, so its invoices show in your GSTR-2B and the credit looks fine. But it is three months behind on GSTR-3B, which means the tax behind that credit has not been paid. Its score is 3 × 20 for the GSTR-3B lag plus 10 for the "GSTR-1 but not GSTR-3B" pattern, which gives 70 (High). The reasons cite s. 16(2)(c) and Rule 37A. At the default 18% a year, the ₹1,10,500.50 at stake would cost about ₹1,657.51 in interest for each month it stays claimed after use.</p>
+
+    <h2>How the score is built</h2>
+    <p>The score is this tool's own weighting, not a test in the law. Its only job is to put the vendors that need attention first at the top of the list.</p>
+<pre><code>invalid GSTIN 100 · cancelled 95 · suspended 85 · inactive 70 · nothing recorded 50
+active vendors:  GSTR-3B 20 per period behind (never filed 60)
+                 GSTR-1  15 per period behind (never filed 45)
+                 +10 GSTR-1 current but GSTR-3B 2+ behind   +10 a return not recorded
+                 +25 no status recorded   +20 provisional   +5 status check is stale
+                 capped at 84, so filing lag never outranks a registration that is not in force
+bands: critical ≥ 80 · high ≥ 50 · watch ≥ 20 · low below 20</code></pre>
+
+    <h2>The rules it implements</h2>
+    <ul>
+      <li><strong>CGST Act, section 16(2)(aa)</strong> and <strong>CGST Rules, rule 36(4)</strong>: credit is available only on invoices the supplier has furnished in its outward-supplies statement (GSTR-1), which then reach your GSTR-2B. A vendor behind on GSTR-1 is flagged with the first period missing.</li>
+      <li><strong>CGST Act, section 16(2)(c)</strong>: credit depends on the tax charged having actually been paid to the government, which happens through GSTR-3B. Lag here weighs most.</li>
+      <li><strong>CGST Rules, rule 37A</strong>: if the supplier has not filed GSTR-3B for a period by 30 September after the end of that financial year, credit taken on its invoices for that period is to be reversed. The tool names the oldest unfiled period and that date.</li>
+      <li><strong>CGST Act, section 29</strong> (cancellation) and <strong>CGST Rules, rule 21A</strong> (suspension): a cancelled or suspended registration is put above any active vendor.</li>
+      <li><strong>CGST Act, section 50(3)</strong>: interest on credit wrongly availed and used. The rate is a setting, 18% a year by default. Check current rules.</li>
+      <li><strong>CGST Rules, rule 46</strong>: a tax invoice carries the supplier's GSTIN, so an invalid one is flagged at the top of the list.</li>
+    </ul>
+
+    <h2>How to run it</h2>
+    <ol class="steps">
+      <li>Install Go 1.25 or later. No other dependency is used.</li>
+      <li>Clone and build:
+<pre><code>git clone https://github.com/Sreenivas-Sadhu-Prabhakara/gstin-bulk-validator-vendor-filing-risk.git
+cd gstin-bulk-validator-vendor-filing-risk
+go build .
+./gstin-bulk-validator-vendor-filing-risk -addr 127.0.0.1:8080 -data ./vendors.json</code></pre></li>
+      <li>Open <code>http://127.0.0.1:8080</code>. Import a status sheet under <em>Vendor status</em>, or paste GSTINs under <em>Check a list</em>.</li>
+      <li>Download the ranked report as CSV for whoever will chase the vendors. Cells that start with <code>= + - @</code> are neutralised, so the file is safe to open in a spreadsheet.</li>
+    </ol>
+
+    <div class="note">
+      <p><strong>Due dates change.</strong> The defaults are the regular due days: GSTR-1 on the 11th (monthly) or 13th (quarterly), GSTR-3B on the 20th (monthly) or 22nd (quarterly; the 24th in some states). They are extended by notification often. Every one is a setting. Check current rules and set your own.</p>
+      <p>This is a screening aid, not legal advice. It knows only what you record, as of the day you record it. Confirm status and filings on the GST portal and your GSTR-2B before you act on a vendor.</p>
+    </div>
+
+  </div>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Open MSME · free tools for small businesses · MIT licensed</span>
+    <span><a href="https://github.com/Sreenivas-Sadhu-Prabhakara/gstin-bulk-validator-vendor-filing-risk">Source</a> · <a href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a></span>
+  </div>
+</footer>
+
+<script src="assets/ui.js"></script>
+</body>
+</html>
